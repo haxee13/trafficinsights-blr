@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TrafficInsight | Intelligent Congestion Monitoring Dashboard</title>
+  <meta name="description" content="Real-time traffic congestion monitoring dashboard for Bengaluru with incident analysis, smart alerts, and alternative route guidance.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/map.css">
+</head>
+<body>
+  <div class="dashboard view-commuter" id="app">
+    <!-- HEADER -->
+    <header class="header" id="header">
+      <div class="header-left">
+        <div class="logo">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="28" height="28" rx="6" stroke="#00e5ff" stroke-width="2"/>
+            <line x1="16" y1="6" x2="16" y2="26" stroke="#00e5ff" stroke-width="2" stroke-linecap="round"/>
+            <line x1="6" y1="16" x2="26" y2="16" stroke="#00e5ff" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="16" cy="10" r="2" fill="#ff5252"/>
+            <circle cx="16" cy="16" r="2" fill="#ffab00"/>
+            <circle cx="16" cy="22" r="2" fill="#00e676"/>
+          </svg>
+          <h1 class="logo-text">Traffic<span class="logo-accent">Insight</span></h1>
+        </div>
+      </div>
+      <div class="header-center">
+        <div class="search-container">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" class="search-input" id="searchInput" placeholder="Search location in Bengaluru...">
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="live-indicator" id="liveIndicator">
+          <span class="live-dot"></span>
+          <span class="live-text">LIVE</span>
+        </div>
+        <div class="view-toggle" id="viewToggle">
+          <button class="view-toggle-btn active" data-view="commuter" id="btnCommuter">Commuter</button>
+          <button class="view-toggle-btn" data-view="authority" id="btnAuthority">Authority</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="mainContent">
+      <!-- LEFT SIDEBAR -->
+      <aside class="sidebar-left" id="sidebarLeft">
+        <div class="panel-section">
+          <div class="section-title">
+            <span class="section-dot"></span>
+            Live Alerts
+            <span class="badge badge-severity-heavy" id="alertCount" style="margin-left:auto">0</span>
+          </div>
+          <div class="alert-feed" id="alertFeed">
+            <div class="empty-state">Monitoring traffic...</div>
+          </div>
+        </div>
+        <div class="panel-section authority-only" id="incidentTableSection">
+          <div class="section-title">
+            <span class="section-dot"></span>
+            Active Incidents
+          </div>
+          <div class="incident-filters" id="incidentFilters">
+            <button class="btn btn-sm btn-secondary active" data-filter="all">All</button>
+            <button class="btn btn-sm btn-secondary" data-filter="accident">Accidents</button>
+            <button class="btn btn-sm btn-secondary" data-filter="roadwork">Roadworks</button>
+            <button class="btn btn-sm btn-secondary" data-filter="diversion">Diversions</button>
+          </div>
+          <table class="incident-table" id="incidentTable">
+            <thead>
+              <tr><th>Type</th><th>Location</th><th>Severity</th><th>Time</th></tr>
+            </thead>
+            <tbody id="incidentTableBody"></tbody>
+          </table>
+        </div>
+      </aside>
+
+      <!-- MAP -->
+      <div class="map-container" id="mapContainer">
+        <div class="map-wrapper">
+          <div id="map"></div>
+        </div>
+        <div class="map-legend glass-card" id="mapLegend">
+          <div class="legend-title">Traffic Density</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#00e676"></span> Light</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ffab00"></span> Moderate</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ff5252"></span> Heavy</div>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR -->
+      <aside class="sidebar-right" id="sidebarRight">
+        <div class="panel-section commuter-only" id="routePanel">
+          <div class="section-title">
+            <span class="section-dot"></span>
+            Route Suggestions
+          </div>
+          <div class="route-origin-dest" id="routeOriginDest">
+            <div class="route-endpoint">
+              <span class="endpoint-dot origin"></span>
+              <span id="routeOrigin">Whitefield</span>
+            </div>
+            <div class="route-endpoint">
+              <span class="endpoint-dot destination"></span>
+              <span id="routeDestination">Electronic City</span>
+            </div>
+          </div>
+          <div class="route-list" id="routeList"></div>
+          <button class="btn btn-primary btn-recalculate" id="btnRecalculate">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+            </svg>
+            Recalculate Routes
+          </button>
+        </div>
+        <div class="panel-section authority-only" id="analyticsPanel">
+          <div class="section-title">
+            <span class="section-dot"></span>
+            City Analytics
+          </div>
+          <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+              <div class="stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+              <div class="stat-value mono" id="statAvgSpeedVal">0</div>
+              <div class="stat-label">Avg Speed (km/h)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon warning"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+              <div class="stat-value mono" id="statIncidentsVal">0</div>
+              <div class="stat-label">Active Incidents</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+              <div class="stat-value mono" id="statCongestionVal">0</div>
+              <div class="stat-label">Congestion Index</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon info"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+              <div class="stat-value mono" id="statAlertsVal">0</div>
+              <div class="stat-label">Alerts Today</div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <div class="chart-title">24h Traffic Volume</div>
+            <canvas id="chartVolume"></canvas>
+          </div>
+          <div class="chart-container">
+            <div class="chart-title">Incident Breakdown</div>
+            <canvas id="chartIncidents"></canvas>
+          </div>
+          <div class="chart-container">
+            <div class="chart-title">Congestion Trend</div>
+            <canvas id="chartTrend"></canvas>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer-bar" id="footerBar">
+      <div class="footer-stat">
+        <span class="footer-label">Avg Speed</span>
+        <span class="footer-value mono" id="footerSpeed">--</span>
+        <span class="footer-unit">km/h</span>
+      </div>
+      <div class="footer-divider"></div>
+      <div class="footer-stat">
+        <span class="footer-label">Active Incidents</span>
+        <span class="footer-value mono" id="footerIncidents">--</span>
+      </div>
+      <div class="footer-divider"></div>
+      <div class="footer-stat">
+        <span class="footer-label">Congestion Index</span>
+        <span class="footer-value mono" id="footerCongestion">--</span>
+        <span class="footer-unit">/ 100</span>
+      </div>
+      <div class="footer-divider"></div>
+      <div class="footer-stat">
+        <span class="footer-label">Monitoring</span>
+        <span class="footer-value mono" id="footerZones">--</span>
+        <span class="footer-unit">zones</span>
+      </div>
+      <div class="footer-divider"></div>
+      <div class="footer-stat">
+        <span class="footer-label">Last Updated</span>
+        <span class="footer-value mono" id="footerTime">--:--</span>
+      </div>
+    </footer>
+
+    <!-- ALERT BANNERS -->
+    <div class="alert-banner-container" id="alertBannerContainer"></div>
+  </div>
+
+  <!-- JS Libraries -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/utils.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/congestion.js"></script>
+  <script src="js/incidents.js"></script>
+  <script src="js/alerts.js"></script>
+  <script src="js/routes.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
